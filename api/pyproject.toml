@@ -1,0 +1,10 @@
+[project]
+name = "sakura-api"
+version = "0.2.0"
+description = "Sakura Tasks REST API"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115.0",
+    "mysql-connector-python>=26.10.0",
+]
