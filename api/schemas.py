@@ -74,3 +74,15 @@ class RingkasanProject(BaseModel):
     todo: int
     doing: int
     done: int
+
+class CommentCreate(Masukan):
+    author: str = Field(min_length=1, max_length=50)
+    body: str = Field(min_length=1, max_length=500)
+
+
+class Comment(BaseModel):
+    id: int
+    task_id: int
+    author: str
+    body: str
+    created_at: datetime
