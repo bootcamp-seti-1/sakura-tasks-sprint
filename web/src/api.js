@@ -59,10 +59,6 @@ export function deleteTask(id) {
   return request(`/v1/tasks/${id}`, { method: "DELETE" });
 }
 
-export async function getStatistik() {
-  const res = await fetch(`${API_URL}/v1/statistik`);
-  if (!res.ok) {
-    throw new Error("Gagal memuat statistik");
-  }
-  return res.json();
+export function getStatistik() {
+  return request("/v1/statistik");
 }
