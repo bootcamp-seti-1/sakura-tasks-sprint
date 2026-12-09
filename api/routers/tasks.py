@@ -1,3 +1,4 @@
+from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from db import execute, fetch_all, fetch_one, insert
@@ -24,7 +25,11 @@ def pastikan_project_ada(project_id: int) -> None:
 def daftar_task(
     status: Status | None = None,
     priority: int | None = Query(default=None, ge=1, le=3),
+    q: str | None = None,
     limit: int = Query(default=10, ge=1, le=100),
+    project_id: int | None = Query(default=None, ge=1),
+    sort: Literal["id", "due_date", "priority"] = "id",
+    order: Literal["asc", "desc"] = "asc",
     offset: int = Query(default=0, ge=0),
 ):
     syarat = []
@@ -35,9 +40,19 @@ def daftar_task(
     if priority is not None:
         syarat.append("priority = %s")
         params.append(priority)
+    if q is not None and q.strip() != "":
+        syarat.append("LOWER(title) LIKE LOWER(%s)")
+        params.append(f"%{q.strip()}%")
+    if project_id is not None:
+        syarat.append("project_id = %s")
+        params.append(project_id)
 
     where = f"WHERE {' AND '.join(syarat)}" if syarat else ""
-    sql = f"SELECT {KOLOM} FROM tasks {where} ORDER BY id LIMIT %s OFFSET %s"
+    if sort == "due_date":
+        urutan = f"ORDER BY due_date IS NULL, due_date {order}"
+    else:
+        urutan = f"ORDER BY {sort} {order}"
+    sql = f"SELECT {KOLOM} FROM tasks {where} {urutan} LIMIT %s OFFSET %s"
     params += [limit, offset]
     return fetch_all(sql, tuple(params))
 
