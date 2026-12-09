@@ -20,6 +20,32 @@ async function request(path, { method = "GET", body } = {}) {
   return res.json();
 }
 
+//* Static Data for Frontend Dashboard Display *//
+const MOCK_STATISTIK = {
+  status: { todo: 5, doing: 2, done: 1 },
+  projects: [
+    { id: 1, name: "Website Toko Kue", total: 3, selesai: 1, persen: 33 },
+    { id: 2, name: "Aplikasi Kasir", total: 0, selesai: 0, persen: 0 },
+    { id: 3, name: "Portal Klien", total: 0, selesai: 0, persen: 0 },
+  ],
+  terlambat: [
+    { id: 2, project_id: 1, title: "Halaman daftar kue", due_date: "2026-11-27" },
+  ],
+};
+export async function getStatistik(useMock = true) {
+  if (useMock) {
+    return MOCK_STATISTIK;
+  }
+
+  const response = await fetch(`${API_URL}/v1/statistik`);
+  if (!response.ok) {
+    throw new Error("Gagal mengambil data statistik");
+  }
+  return response.json();
+}
+
+//* --- End of Temp Section --- *// 
+
 async function bacaPesanError(res) {
   try {
     const { detail } = await res.json();
