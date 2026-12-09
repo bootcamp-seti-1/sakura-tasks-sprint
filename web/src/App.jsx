@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createTask, deleteTask, getProjects, getTasks, updateTask } from "./api";
+import FilterBar from "./components/FilterBar";
 import TaskForm from "./components/TaskForm";
 import TaskItem from "./components/TaskItem";
 import CsvPage from "./components/CsvPage";
@@ -10,10 +11,19 @@ import "./App.css";
 
 const MENU = ["Daftar", "Dashboard", "Kanban", "Sampah", "CSV"];
 
+const FILTER_AWAL = {
+  inputQ: "",
+  q: "",
+  project_id: "",
+  sort: "id",
+  order: "desc",
+};
+
 export default function App() {
   const [halaman, setHalaman] = useState("Daftar");
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [filter, setFilter] = useState(FILTER_AWAL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errorAksi, setErrorAksi] = useState(null);
@@ -26,14 +36,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    getTasks({ limit: 100 })
+    getTasks({
+      q: filter.q,
+      project_id: filter.project_id,
+      sort: filter.sort,
+      order: filter.order,
+      limit: 100,
+    })
       .then((data) => {
         setTasks(data);
         setError(null);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [versi]);
+  }, [filter.q, filter.project_id, filter.sort, filter.order, versi]);
+
+  function ubahFilter(perubahan) {
+    setFilter((prev) => ({ ...prev, ...perubahan }));
+  }
 
   function muatUlang() {
     setVersi((v) => v + 1);
@@ -85,10 +105,14 @@ export default function App() {
       {halaman === "Daftar" && (
         <>
           <TaskForm projects={projects} onTambah={tambah} />
+          <FilterBar projects={projects} filter={filter} onUbahFilter={ubahFilter} />
           {errorAksi && <p className="error">⚠ {errorAksi}</p>}
           {loading && <p className="info">Memuat tugas…</p>}
           {error && <p className="error">⚠ {error}</p>}
-          {!loading && !error && (
+          {!loading && !error && tasks.length === 0 && (
+            <p className="info">Tidak ada tugas yang cocok</p>
+          )}
+          {!loading && !error && tasks.length > 0 && (
             <ul className="daftar">
               {tasks.map((t) => (
                 <TaskItem

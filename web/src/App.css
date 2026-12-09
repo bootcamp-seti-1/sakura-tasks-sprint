@@ -163,3 +163,15 @@ button.hapus {
   background: #be185d;
   color: #fff;
 }
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.filter-bar input {
+  flex: 1;
+  min-width: 180px;
+}
