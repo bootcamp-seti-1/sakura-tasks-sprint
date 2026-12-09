@@ -1,0 +1,44 @@
+.h-stack {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.v-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.h3 {
+  flex: 0 0 150px;
+}
+
+#d-progress {
+  flex: 1;
+  min-width: 240px;
+}
+
+#d-late {
+  flex: 0 0 220px;
+}
+
+.d-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.d-card p {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.d-card span {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9rem;
+  color: #4b5563;
+}
