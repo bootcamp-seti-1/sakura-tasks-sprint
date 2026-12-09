@@ -12,7 +12,9 @@ async function request(path, { method = "GET", body } = {}) {
     throw new Error("Tidak bisa menghubungi server API. Sudah menyala di Terminal 1?");
   }
   if (!res.ok) {
-    throw new Error(await bacaPesanError(res));
+    const error = new Error(await bacaPesanError(res));
+    error.status = res.status;
+    throw error;
   }
   if (res.status === 204) {
     return null;
@@ -57,4 +59,13 @@ export function updateTask(id, perubahan) {
 
 export function deleteTask(id) {
   return request(`/v1/tasks/${id}`, { method: "DELETE" });
+}
+
+// kode daftar komentar dari p08
+export function getComments(taskId) {
+  return request(`/v1/tasks/${taskId}/comments`);
+}
+
+export function createComment(taskId, data) {
+  return request(`/v1/tasks/${taskId}/comments`, { method: "POST", body: data });
 }

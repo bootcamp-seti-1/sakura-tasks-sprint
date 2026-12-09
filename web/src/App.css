@@ -62,14 +62,19 @@ button.hapus {
 }
 
 .task {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 12px;
   background: #fff;
   border: 1px solid #fbcfe8;
   border-left-width: 6px;
   border-radius: 10px;
   padding: 10px 14px;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .task-todo {
@@ -97,6 +102,75 @@ button.hapus {
 
 .task-info small {
   color: #6b7280;
+}
+
+.komentar-toggle {
+  background: #fff;
+  color: #be185d;
+}
+
+.komentar-panel {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid #fbcfe8;
+  padding-top: 12px;
+}
+
+.komentar-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.komentar-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.komentar {
+  background: #fdf2f8;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.komentar-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.komentar-header time {
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
+.komentar p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.komentar-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.komentar-form textarea {
+  grid-column: 1 / -1;
+  min-height: 72px;
+  resize: vertical;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+
+.komentar-form button {
+  grid-column: 2;
 }
 
 .terlambat small {

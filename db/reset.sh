@@ -3,7 +3,8 @@
 # Pakai: bash db/reset.sh <user_mysql> [nama_database]
 set -euo pipefail
 
-USER_DB="${1:?Pakai: bash db/reset.sh sakura_p03 sakura_db}"
+# USER_DB="${1:?Pakai: bash db/reset.sh sakura_p03 sakura_db}" #punya p03
+# USER_DB="${1:?Pakai: bash db/reset.sh sakura_p08 sakura_db}" #punya p08
 NAMA_DB="${2:-sakura_db}"
 FOLDER="$(cd "$(dirname "$0")" && pwd)"
 
