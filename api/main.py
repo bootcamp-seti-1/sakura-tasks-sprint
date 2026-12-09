@@ -3,7 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from routers import projects, tasks
+from routers import labels, projects, tasks
 
 app = FastAPI(title="Sakura Tasks API", version="0.2.0")
 
@@ -33,3 +33,4 @@ def beranda():
 
 app.include_router(projects.router)
 app.include_router(tasks.router)
+app.include_router(labels.router) 

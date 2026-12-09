@@ -74,3 +74,22 @@ class RingkasanProject(BaseModel):
     todo: int
     doing: int
     done: int
+
+# ---------- Label (P04) ----------
+
+class Label(BaseModel):
+    """Bentuk label yang dikirim balik ke client."""
+    id: int
+    name: str
+    color: str
+
+
+class LabelCreate(Masukan):
+    """Body untuk POST /v1/labels."""
+    name: str = Field(min_length=2, max_length=30)
+    color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class TaskLabelsUpdate(Masukan):
+    """Body untuk PUT /v1/tasks/{id}/labels — ganti seluruh label tugas."""
+    label_ids: list[int]

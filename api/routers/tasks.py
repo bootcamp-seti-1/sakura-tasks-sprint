@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from db import execute, fetch_all, fetch_one, insert
-from schemas import Status, Task, TaskCreate, TaskUpdate
+from db import execute, fetch_all, fetch_one, insert, transaksi
+from schemas import Label, Status, Task, TaskCreate, TaskUpdate, TaskLabelsUpdate
 
 router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
 
@@ -101,3 +101,50 @@ def hapus_task(task_id: int):
     jumlah = execute("DELETE FROM tasks WHERE id = %s", (task_id,))
     if jumlah == 0:
         raise HTTPException(status_code=404, detail=f"Task {task_id} tidak ditemukan")
+
+
+@router.get("/{task_id}/labels", response_model=list[Label])
+def label_milik_task(task_id: int):
+    """Daftar label yang menempel di satu tugas."""
+    cari_task(task_id)  # 404 kalau task tidak ada
+
+    return fetch_all(
+        "SELECT l.id, l.name, l.color "
+        "FROM labels l "
+        "JOIN task_labels tl ON tl.label_id = l.id "
+        "WHERE tl.task_id = %s "
+        "ORDER BY l.id",
+        (task_id,),
+    )
+
+
+@router.put("/{task_id}/labels", response_model=list[Label])
+def ganti_label_task(task_id: int, body: TaskLabelsUpdate):
+    """Ganti SELURUH label tugas dengan daftar `label_ids`."""
+    cari_task(task_id)  
+    label_ids = list(dict.fromkeys(body.label_ids))
+
+    if label_ids:
+        placeholders = ", ".join(["%s"] * len(label_ids))       
+        rows = fetch_all(
+            f"SELECT id FROM labels WHERE id IN ({placeholders})",
+            tuple(label_ids),
+        )
+        ada_ids = {r["id"] for r in rows}                      
+        hilang = [lid for lid in label_ids if lid not in ada_ids]
+        if hilang:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Label ids tidak ditemukan: {hilang}",
+            )
+
+
+    with transaksi() as cur:
+        cur.execute("DELETE FROM task_labels WHERE task_id = %s", (task_id,))
+        if label_ids:
+            cur.executemany(
+                "INSERT INTO task_labels (task_id, label_id) VALUES (%s, %s)",
+                [(task_id, lid) for lid in label_ids],
+            )
+
+    return label_milik_task(task_id)
