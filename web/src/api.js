@@ -93,4 +93,90 @@ export function deleteTask(id) {
 // serta meniru aturan backend P04 (409 duplikat nama & PUT mengganti seluruh label tugas).
 // Tidak memakai state/variabel memori saja karena akan hilang saat F5; tidak memakai JSON statis hardcoded saja agar bisa menambah, menguji duplikat, dan melepas label.
 
-const KUNCI_MOCK_LABELS = "sakura_
+const KUNCI_MOCK_LABELS = "sakura_p09_mock_labels";
+const KUNCI_MOCK_TASK_LABELS = "sakura_p09_mock_task_labels";
+
+// Membaca daftar label mock dari localStorage; awalannya [] karena belum ada label sama sekali.
+function bacaMockLabels() {
+  try {
+    const raw = localStorage.getItem(KUNCI_MOCK_LABELS);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    // Mengembalikan [] jika data rusak agar aplikasi tidak crash saat membaca storage.
+    return [];
+  }
+}
+
+// Menyimpan daftar label mock ke localStorage.
+function simpanMockLabels(labels) {
+  localStorage.setItem(KUNCI_MOCK_LABELS, JSON.stringify(labels));
+}
+
+// Membaca mapping label per tugas dalam bentuk objek { [taskId]: [labelId, ...] }.
+// Dipakai objek terpetakan per taskId agar tiap tugas bisa punya daftar label sendiri tanpa bercampur.
+function bacaMockTaskLabels() {
+  try {
+    const raw = localStorage.getItem(KUNCI_MOCK_TASK_LABELS);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+// Menyimpan mapping label per tugas ke localStorage.
+function simpanMockTaskLabels(data) {
+  localStorage.setItem(KUNCI_MOCK_TASK_LABELS, JSON.stringify(data));
+}
+
+// Mengambil seluruh daftar label (meniru GET /v1/labels).
+export async function getLabels() {
+  return bacaMockLabels();
+}
+
+// Membuat label baru dan menolak nama kembar (meniru status 409 pada POST /v1/labels).
+export async function createLabel(data) {
+  const labels = bacaMockLabels();
+  // Normalisasi dengan trim() dan toLowerCase() agar "Bug" dan "bug" dianggap kembar;
+  // tidak memakai perbandingan === langsung agar variasi huruf kapital tetap terdeteksi.
+  const namaNormal = data.name.trim().toLowerCase();
+
+  const kembar = labels.some((label) => label.name.trim().toLowerCase() === namaNormal);
+  if (kembar) {
+    throw new Error("409: nama sudah dipakai");
+  }
+
+  // Menghasilkan id baru berdasarkan id terbesar yang ada + 1.
+  // Tidak memakai labels.length + 1 karena jika ada label dihapus/diubah, panjang array bisa bentrok dengan id yang sudah ada.
+  const nextId = labels.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+  const labelBaru = {
+    id: nextId,
+    name: data.name.trim(),
+    color: data.color,
+  };
+
+  simpanMockLabels([...labels, labelBaru]);
+  return labelBaru;
+}
+
+// Mengambil daftar label milik satu tugas (meniru GET /v1/tasks/{id}/labels).
+export async function getTaskLabels(taskId) {
+  const labels = bacaMockLabels();
+  const mapping = bacaMockTaskLabels();
+  // Memakai Set untuk mencegah id ganda dan .filter(Boolean) untuk membuang id yang tidak ditemukan.
+  const idsUnik = [...new Set(mapping[taskId] ?? [])];
+  return idsUnik.map((id) => labels.find((l) => l.id === id)).filter(Boolean);
+}
+
+// Mengganti seluruh label tugas dengan daftar id baru (meniru PUT /v1/tasks/{id}/labels).
+// Dipakai replace penuh (mapping[taskId] = idsValidUnik) sesuai perilaku PUT, bukan append/tambah saja,
+// sehingga melepas centang atau mengirim [] benar-benar menghapus label yang tidak lagi dipilih.
+export async function updateTaskLabels(taskId, labelIds) {
+  const labels = bacaMockLabels();
+  const mapping = bacaMockTaskLabels();
+
+  const idsValidUnik = [...new Set(labelIds)].filter((id) => labels.some((l) => l.id === id));
+  mapping[taskId] = idsValidUnik;
+  simpanMockTaskLabels(mapping);
+
+  return idsValidUnik.map((id) => labels.find((l) => l.id === id)).filter(Boolean);
+} 
