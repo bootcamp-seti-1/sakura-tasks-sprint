@@ -1,7 +1,9 @@
+import json
+
 from fastapi import APIRouter, HTTPException, Query
 
 from db import execute, fetch_all, fetch_one, insert
-from schemas import Status, Task, TaskCreate, TaskUpdate
+from schemas import Activity, Status, Task, TaskCreate, TaskUpdate
 
 router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
 
@@ -18,6 +20,13 @@ def cari_task(task_id: int) -> dict:
 def pastikan_project_ada(project_id: int) -> None:
     if fetch_one("SELECT id FROM projects WHERE id = %s", (project_id,)) is None:
         raise HTTPException(status_code=400, detail=f"Project {project_id} tidak ada")
+
+
+def catat(task_id: int, action: str, changes: dict) -> None:
+    insert(
+        "INSERT INTO activities (task_id, action, changes) VALUES (%s, %s, %s)",
+        (task_id, action, json.dumps(changes, default=str)),
+    )
 
 
 @router.get("", response_model=list[Task])
@@ -47,6 +56,18 @@ def detail_task(task_id: int):
     return cari_task(task_id)
 
 
+@router.get("/{task_id}/activities", response_model=list[Activity])
+def daftar_aktivitas(task_id: int):
+    activities = fetch_all(
+        "SELECT id, action, changes, created_at FROM activities "
+        "WHERE task_id = %s ORDER BY id DESC",
+        (task_id,),
+    )
+    for activity in activities:
+        activity["changes"] = json.loads(activity["changes"])
+    return activities
+
+
 @router.post("", response_model=Task, status_code=201)
 def buat_task(body: TaskCreate):
     pastikan_project_ada(body.project_id)
@@ -55,24 +76,33 @@ def buat_task(body: TaskCreate):
         "VALUES (%s, %s, %s, %s, %s)",
         (body.project_id, body.title, body.status, body.priority, body.due_date),
     )
+    catat(id_baru, "buat", {})
     return cari_task(id_baru)
 
 
 @router.put("/{task_id}", response_model=Task)
 def ganti_task(task_id: int, body: TaskCreate):
-    cari_task(task_id)
+    task_lama = cari_task(task_id)
     pastikan_project_ada(body.project_id)
-    execute(
+    nilai_baru = body.model_dump()
+    changes = {
+        kolom: [task_lama[kolom], nilai]
+        for kolom, nilai in nilai_baru.items()
+        if task_lama[kolom] != nilai
+    }
+    jumlah = execute(
         "UPDATE tasks SET project_id = %s, title = %s, status = %s, "
         "priority = %s, due_date = %s WHERE id = %s",
         (body.project_id, body.title, body.status, body.priority, body.due_date, task_id),
     )
+    if jumlah and changes:
+        catat(task_id, "ubah", changes)
     return cari_task(task_id)
 
 
 @router.patch("/{task_id}", response_model=Task)
 def ubah_sebagian_task(task_id: int, body: TaskUpdate):
-    cari_task(task_id)
+    task_lama = cari_task(task_id)
     perubahan = body.model_dump(exclude_unset=True)
 
     # Hanya due_date yang boleh dikosongkan (kolomnya NULL di MySQL).
@@ -86,13 +116,20 @@ def ubah_sebagian_task(task_id: int, body: TaskUpdate):
         pastikan_project_ada(perubahan["project_id"])
 
     if perubahan:
+        changes = {
+            kolom: [task_lama[kolom], nilai]
+            for kolom, nilai in perubahan.items()
+            if task_lama[kolom] != nilai
+        }
         # Nama kolom aman disusun dengan f-string karena hanya berasal dari
         # field TaskUpdate (extra="forbid"). NILAI tetap lewat %s.
         set_sql = ", ".join(f"{kolom} = %s" for kolom in perubahan)
-        execute(
+        jumlah = execute(
             f"UPDATE tasks SET {set_sql} WHERE id = %s",
             (*perubahan.values(), task_id),
         )
+        if jumlah and changes:
+            catat(task_id, "ubah", changes)
     return cari_task(task_id)
 
 
@@ -101,3 +138,4 @@ def hapus_task(task_id: int):
     jumlah = execute("DELETE FROM tasks WHERE id = %s", (task_id,))
     if jumlah == 0:
         raise HTTPException(status_code=404, detail=f"Task {task_id} tidak ditemukan")
+    catat(task_id, "hapus", {})
