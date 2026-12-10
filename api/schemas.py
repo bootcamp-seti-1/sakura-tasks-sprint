@@ -63,6 +63,13 @@ class Task(BaseModel):
     created_at: datetime
 
 
+class Activity(BaseModel):
+    id: int
+    action: Literal["buat", "ubah", "hapus"]
+    changes: dict[str, list[object]]
+    created_at: datetime
+
+
 class Project(BaseModel):
     id: int
     name: str
