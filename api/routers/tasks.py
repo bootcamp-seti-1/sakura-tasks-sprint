@@ -1,4 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query
+import csv
+import io
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
+from pydantic import ValidationError
 
 from db import execute, fetch_all, fetch_one, insert
 from schemas import Status, Task, TaskCreate, TaskUpdate
@@ -18,6 +21,93 @@ def cari_task(task_id: int) -> dict:
 def pastikan_project_ada(project_id: int) -> None:
     if fetch_one("SELECT id FROM projects WHERE id = %s", (project_id,)) is None:
         raise HTTPException(status_code=400, detail=f"Project {project_id} tidak ada")
+
+
+@router.get("/ekspor.csv")
+def ekspor_tugas_csv():
+    tasks = fetch_all(f"SELECT {KOLOM} FROM tasks ORDER BY id")
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["id", "project_id", "title", "status", "priority", "due_date", "created_at"])
+
+    for task in tasks:
+        due_date = task.get("due_date")
+        created_at = task.get("created_at")
+        writer.writerow([
+            task.get("id"),
+            task.get("project_id"),
+            task.get("title"),
+            task.get("status"),
+            task.get("priority"),
+            due_date.isoformat() if hasattr(due_date, "isoformat") else (due_date or ""),
+            created_at.isoformat() if hasattr(created_at, "isoformat") else (created_at or ""),
+        ])
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=tugas.csv"},
+    )
+
+
+@router.post("/impor")
+async def impor_tugas_csv(file: UploadFile = File(...)):
+    raw_bytes = await file.read()
+    text = raw_bytes.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text))
+
+    kesalahan: list[dict] = []
+    data_valid: list[TaskCreate] = []
+
+    # Baris 1 adalah header, sehingga baris data pertama adalah baris 2.
+    for nomor_baris, row in enumerate(reader, start=2):
+        cleaned_row = {
+            (k.strip() if isinstance(k, str) else k): (v.strip() if isinstance(v, str) else v)
+            for k, v in row.items()
+            if k is not None
+        }
+
+        if cleaned_row.get("due_date") == "":
+            cleaned_row["due_date"] = None
+
+        try:
+            payload = TaskCreate(**cleaned_row)
+        except ValidationError as exc:
+            for err in exc.errors():
+                loc = [str(part) for part in err.get("loc", [])]
+                field = ".".join(loc)
+                err_type = err.get("type", "")
+                msg = err.get("msg", "data tidak valid")
+
+                if field == "title" and ("too_short" in err_type or "min_length" in err_type or "at least" in msg):
+                    pesan = "title terlalu pendek"
+                else:
+                    pesan = f"{field}: {msg}" if field else msg
+
+                kesalahan.append({"baris": nomor_baris, "pesan": pesan})
+            continue
+
+        if fetch_one("SELECT id FROM projects WHERE id = %s", (payload.project_id,)) is None:
+            kesalahan.append({
+                "baris": nomor_baris,
+                "pesan": f"Project {payload.project_id} tidak ada",
+            })
+            continue
+
+        data_valid.append(payload)
+
+    if kesalahan:
+        raise HTTPException(status_code=422, detail={"kesalahan": kesalahan})
+
+    for item in data_valid:
+        insert(
+            "INSERT INTO tasks (project_id, title, status, priority, due_date) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (item.project_id, item.title, item.status, item.priority, item.due_date),
+        )
+
+    return {"diimpor": len(data_valid)}
 
 
 @router.get("", response_model=list[Task])
