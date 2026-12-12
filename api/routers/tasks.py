@@ -3,7 +3,7 @@ import io
 from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from pydantic import ValidationError
 
-from db import execute, fetch_all, fetch_one, insert
+from db import execute, fetch_all, fetch_one, insert, insert_many
 from schemas import Status, Task, TaskCreate, TaskUpdate
 
 router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
@@ -100,12 +100,15 @@ async def impor_tugas_csv(file: UploadFile = File(...)):
     if kesalahan:
         raise HTTPException(status_code=422, detail={"kesalahan": kesalahan})
 
-    for item in data_valid:
-        insert(
-            "INSERT INTO tasks (project_id, title, status, priority, due_date) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (item.project_id, item.title, item.status, item.priority, item.due_date),
-        )
+    rows_params = [
+        (item.project_id, item.title, item.status, item.priority, item.due_date)
+        for item in data_valid
+    ]
+    insert_many(
+        "INSERT INTO tasks (project_id, title, status, priority, due_date) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        rows_params,
+    )
 
     return {"diimpor": len(data_valid)}
 

@@ -53,3 +53,21 @@ def insert(sql, params=()):
         return cur.lastrowid
     finally:
         conn.close()
+
+def insert_many(sql, rows_params):
+    """Menjalankan beberapa INSERT dalam satu transaksi. Rollback jika ada yang gagal."""
+    conn = get_connection()
+    cur = None
+    try:
+        cur = conn.cursor()
+        for params in rows_params:
+            cur.execute(sql, params)
+        conn.commit()
+        return cur.rowcount
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if cur is not None:
+            cur.close()
+        conn.close()
