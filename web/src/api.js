@@ -69,3 +69,8 @@ export function getComments(taskId) {
 export function createComment(taskId, data) {
   return request(`/v1/tasks/${taskId}/comments`, { method: "POST", body: data });
 }
+
+// Riwayat perubahan dari p03
+export function getActivities(taskId) {
+  return request(`/v1/tasks/${taskId}/activities`);
+}

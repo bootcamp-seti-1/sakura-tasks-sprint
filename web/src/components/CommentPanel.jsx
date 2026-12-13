@@ -1,47 +1,6 @@
 import { useEffect, useState } from "react";
 import { createComment, getComments } from "../api";
 
-const CONTOH_KOMENTAR = [
-  {
-    id: -1,
-    task_id: 4,
-    author: "Raka",
-    body: "Pembulatan ke ratusan terdekat?",
-    created_at: "2026-12-09T09:00:00",
-  },
-  {
-    id: -2,
-    task_id: 4,
-    author: "Dina",
-    body: "Gunakan Math.round(total / 100) * 100 untuk pembulatannya.",
-    created_at: "2026-12-09T09:05:00",
-  },
-];
-
-const KUNCI_KOMENTAR_DUMMY = "sakura-tasks-komentar-dummy";
-
-function bacaKomentarDummy(taskId) {
-  const tersimpan = window.localStorage.getItem(KUNCI_KOMENTAR_DUMMY);
-  const semuaKomentar = tersimpan ? JSON.parse(tersimpan) : {};
-  const komentarTugas = semuaKomentar[taskId];
-
-  if (komentarTugas !== undefined) {
-    if (!Array.isArray(komentarTugas)) {
-      throw new Error("Data komentar dummy tidak valid.");
-    }
-    return komentarTugas;
-  }
-
-  return CONTOH_KOMENTAR.filter((comment) => comment.task_id === taskId);
-}
-
-function simpanKomentarDummy(taskId, comments) {
-  const tersimpan = window.localStorage.getItem(KUNCI_KOMENTAR_DUMMY);
-  const semuaKomentar = tersimpan ? JSON.parse(tersimpan) : {};
-  semuaKomentar[taskId] = comments;
-  window.localStorage.setItem(KUNCI_KOMENTAR_DUMMY, JSON.stringify(semuaKomentar));
-}
-
 function formatWaktu(waktu) {
   return new Date(waktu).toLocaleString("id-ID");
 }
@@ -84,16 +43,6 @@ export default function CommentPanel({ taskId, id }) {
             setError(formatPesanError(e));
             return;
           }
-
-          try {
-            setComments(bacaKomentarDummy(taskId));
-            setLoaded(true);
-            setMockMode(true);
-            setTaskTidakDitemukan(false);
-            setError(null);
-          } catch (errorDummy) {
-            setError(`Gagal memuat komentar dummy: ${errorDummy.message}`);
-          }
         }
       })
       .finally(() => {
@@ -128,7 +77,6 @@ export default function CommentPanel({ taskId, id }) {
           created_at: new Date().toISOString(),
         };
         const komentarTerbaru = [...comments, komentarBaru];
-        simpanKomentarDummy(taskId, komentarTerbaru);
         setComments(komentarTerbaru);
       } else {
         const komentarBaru = await createComment(taskId, data);
