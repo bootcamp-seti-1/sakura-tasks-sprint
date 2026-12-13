@@ -180,3 +180,11 @@ export async function updateTaskLabels(taskId, labelIds) {
 
   return idsValidUnik.map((id) => labels.find((l) => l.id === id)).filter(Boolean);
 } 
+
+export function getTrash() {
+  return request("/v1/tasks/sampah");
+}
+
+export function restoreTask(id) {
+  return request(`/v1/tasks/${id}/pulihkan`, { method: "POST" });
+}
