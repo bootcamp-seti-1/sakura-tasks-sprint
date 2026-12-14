@@ -1,6 +1,8 @@
 import os
 
 import mysql.connector
+from contextlib import contextmanager
+
 
 # Diambil dari file .env lewat `uv run --env-file .env ...`.
 # Password tidak lagi ditulis di kode, jadi aman di-push ke GitHub.
@@ -54,20 +56,16 @@ def insert(sql, params=()):
     finally:
         conn.close()
 
-def insert_many(sql, rows_params):
-    """Menjalankan beberapa INSERT dalam satu transaksi. Rollback jika ada yang gagal."""
-    conn = get_connection()
-    cur = None
+
+@contextmanager
+def transaksi():
+    conn = get_connection()         
     try:
-        cur = conn.cursor()
-        for params in rows_params:
-            cur.execute(sql, params)
-        conn.commit()
-        return cur.rowcount
+        cur = conn.cursor(dictionary=True)  
+        yield cur                   
+        conn.commit()                
     except Exception:
-        conn.rollback()
-        raise
+        conn.rollback()              
+        raise                        
     finally:
-        if cur is not None:
-            cur.close()
-        conn.close()
+        conn.close()               
