@@ -8,6 +8,12 @@ router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
 
 KOLOM = "id, project_id, title, status, priority, due_date, created_at"
 
+TRANSISI_STATUS = {
+    "todo": {"doing"},
+    "doing": {"done", "todo"},
+    "done": {"doing"},
+}
+
 
 def cari_task(task_id: int) -> dict:
     task = fetch_one(f"SELECT {KOLOM} FROM tasks WHERE id = %s", (task_id,))
@@ -19,6 +25,29 @@ def cari_task(task_id: int) -> dict:
 def pastikan_project_ada(project_id: int) -> None:
     if fetch_one("SELECT id FROM projects WHERE id = %s", (project_id,)) is None:
         raise HTTPException(status_code=400, detail=f"Project {project_id} tidak ada")
+
+
+def validasi_perubahan_status(task_lama: dict, status_baru: str, project_id_baru: int) -> None:
+    status_lama = task_lama["status"]
+
+    if status_baru != status_lama:
+        if status_baru not in TRANSISI_STATUS.get(status_lama, set()):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Tugas {status_lama} tidak boleh langsung diubah ke {status_baru}",
+            )
+
+    if status_baru == "doing":
+        hasil = fetch_one(
+            "SELECT COUNT(*) AS jumlah FROM tasks "
+            "WHERE project_id = %s AND status = 'doing' AND id != %s",
+            (project_id_baru, task_lama["id"]),
+        )
+        if hasil and hasil["jumlah"] >= 3:
+            raise HTTPException(
+                status_code=409,
+                detail="Satu proyek maksimal memiliki 3 tugas berstatus doing",
+            )
 
 
 @router.get("", response_model=list[Task])
@@ -75,8 +104,9 @@ def buat_task(body: TaskCreate):
 
 @router.put("/{task_id}", response_model=Task)
 def ganti_task(task_id: int, body: TaskCreate):
-    cari_task(task_id)
+    task_lama = cari_task(task_id)
     pastikan_project_ada(body.project_id)
+    validasi_perubahan_status(task_lama, body.status, body.project_id)
     execute(
         "UPDATE tasks SET project_id = %s, title = %s, status = %s, "
         "priority = %s, due_date = %s WHERE id = %s",
@@ -87,7 +117,7 @@ def ganti_task(task_id: int, body: TaskCreate):
 
 @router.patch("/{task_id}", response_model=Task)
 def ubah_sebagian_task(task_id: int, body: TaskUpdate):
-    cari_task(task_id)
+    task_lama = cari_task(task_id)
     perubahan = body.model_dump(exclude_unset=True)
 
     # Hanya due_date yang boleh dikosongkan (kolomnya NULL di MySQL).
@@ -99,6 +129,10 @@ def ubah_sebagian_task(task_id: int, body: TaskUpdate):
         )
     if "project_id" in perubahan:
         pastikan_project_ada(perubahan["project_id"])
+
+    status_tujuan = perubahan.get("status", task_lama["status"])
+    project_tujuan = perubahan.get("project_id", task_lama["project_id"])
+    validasi_perubahan_status(task_lama, status_tujuan, project_tujuan)
 
     if perubahan:
         # Nama kolom aman disusun dengan f-string karena hanya berasal dari
