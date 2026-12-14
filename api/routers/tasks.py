@@ -198,3 +198,5 @@ def ganti_label_task(body: TaskLabelsUpdate, task: TaskDep):
                 [(task["id"], lid) for lid in label_ids],
             )
     return _label_task(task["id"])
+
+cari_task = ambil_task
