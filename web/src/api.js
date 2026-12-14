@@ -54,6 +54,38 @@ export function getComments(taskId) { return request(`/v1/tasks/${taskId}/commen
 export function createComment(taskId, data) { return request(`/v1/tasks/${taskId}/comments`, { method: "POST", body: data }); }
 export function getActivities(taskId) { return request(`/v1/tasks/${taskId}/activities`); }
 
+export const URL_EKSPOR_CSV = `${BASE_URL}/v1/tasks/ekspor.csv`;
+
+export async function imporTasks(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}/v1/tasks/impor`, {
+      method: "POST",
+      body: formData,
+    });
+  } catch {
+    throw new Error("Tidak bisa menghubungi server API. Sudah menyala di Terminal 1?");
+  }
+
+  const data = await res.json().catch(() => ({}));
+
+  if (res.status === 422 && Array.isArray(data?.detail?.kesalahan)) {
+    return { ok: false, kesalahan: data.detail.kesalahan };
+  }
+
+  if (!res.ok) {
+    const pesan =
+      typeof data?.detail === "string"
+        ? data.detail
+        : `Permintaan gagal (status ${res.status})`;
+    throw new Error(pesan);
+  }
+
+  return { ok: true, diimpor: data.diimpor };
+}
 // --- Label (P09) ---
 // Menggunakan API backend asli (Mock sudah dihapus)
 export function getLabels() { return request("/v1/labels"); }
