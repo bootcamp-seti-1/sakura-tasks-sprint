@@ -1,19 +1,29 @@
-import { useEffect, useRef, useState } from "react";
-import { createTask, deleteTask, getProjects, getTasks, restoreTask, updateTask } from "./api";
-import TaskForm from "./components/TaskForm";
-import TaskItem from "./components/TaskItem";
-import CsvPage from "./components/CsvPage";
-import Dashboard from "./components/Dashboard";
-import KanbanBoard from "./components/KanbanBoard";
-import TrashPage from "./components/TrashPage";
-import "./App.css";
+import { useEffect, useRef, useState } from 'react';
+import { createTask, deleteTask, getProjects, getTasks, restoreTask, updateTask } from './api';
+import FilterBar from './components/FilterBar';
+import TaskForm from './components/TaskForm';
+import TaskItem from './components/TaskItem';
+import CsvPage from './components/CsvPage';
+import Dashboard from './components/Dashboard';
+import KanbanBoard from './components/KanbanBoard';
+import TrashPage from './components/TrashPage';
+import './App.css';
 
-const MENU = ["Daftar", "Dashboard", "Kanban", "Sampah", "CSV"];
+const MENU = ['Daftar', 'Dashboard', 'Kanban', 'Sampah', 'CSV'];
+
+const FILTER_AWAL = {
+  inputQ: '',
+  q: '',
+  project_id: '',
+  sort: 'id',
+  order: 'desc',
+};
 
 export default function App() {
-  const [halaman, setHalaman] = useState("Daftar");
+  const [halaman, setHalaman] = useState('Daftar');
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [filter, setFilter] = useState(FILTER_AWAL);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errorAksi, setErrorAksi] = useState(null);
@@ -28,15 +38,24 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    getTasks({ limit: 100 })
+    getTasks({
+      q: filter.q,
+      project_id: filter.project_id,
+      sort: filter.sort,
+      order: filter.order,
+      limit: 100,
+    })
       .then((data) => {
         setTasks(data);
         setError(null);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [versi]);
+  }, [filter.q, filter.project_id, filter.sort, filter.order, versi]);
 
+  function ubahFilter(perubahan) {
+    setFilter((prev) => ({ ...prev, ...perubahan }));
+  }
 
   useEffect(() => {
     return () => {
@@ -63,7 +82,6 @@ export default function App() {
     }
   }
 
-
   function tampilkanUndo(id) {
     if (timerUndoRef.current) {
       clearTimeout(timerUndoRef.current);
@@ -77,12 +95,12 @@ export default function App() {
   }
 
   async function hapus(id) {
-    if (!window.confirm("Hapus tugas ini?")) return;
+    if (!window.confirm('Hapus tugas ini?')) return;
     setErrorAksi(null);
     try {
       await deleteTask(id);
-      muatUlang();          
-      tampilkanUndo(id);    
+      muatUlang();
+      tampilkanUndo(id);
     } catch (e) {
       setErrorAksi(e.message);
     }
@@ -100,7 +118,7 @@ export default function App() {
 
     try {
       await restoreTask(id);
-      muatUlang();  
+      muatUlang();
     } catch (e) {
       setErrorAksi(e.message);
     }
@@ -110,7 +128,7 @@ export default function App() {
     return projects.find((p) => p.id === id)?.name ?? `Project ${id}`;
   }
 
-  const sisa = tasks.filter((t) => t.status !== "done").length;
+  const sisa = tasks.filter((t) => t.status !== 'done').length;
 
   return (
     <main className="halaman">
@@ -118,40 +136,32 @@ export default function App() {
       <p className="subjudul">{sisa} tugas belum selesai</p>
       <nav className="menu">
         {MENU.map((m) => (
-          <button key={m} className={m === halaman ? "aktif" : ""} onClick={() => setHalaman(m)}>
+          <button key={m} className={m === halaman ? 'aktif' : ''} onClick={() => setHalaman(m)}>
             {m}
           </button>
         ))}
       </nav>
       {errorAksi && <p className="error">⚠ {errorAksi}</p>}
-      {halaman === "Daftar" && (
+      {halaman === 'Daftar' && (
         <>
           <TaskForm projects={projects} onTambah={tambah} />
+          <FilterBar projects={projects} filter={filter} onUbahFilter={ubahFilter} />
           {loading && <p className="info">Memuat tugas…</p>}
           {error && <p className="error">⚠ {error}</p>}
-          {!loading && !error && (
+          {!loading && !error && tasks.length === 0 && <p className="info">Tidak ada tugas yang cocok</p>}
+          {!loading && !error && tasks.length > 0 && (
             <ul className="daftar">
               {tasks.map((t) => (
-                <TaskItem
-                  key={t.id}
-                  task={t}
-                  namaProject={namaProject(t.project_id)}
-                  onUbahStatus={ubahStatus}
-                  onHapus={hapus}
-                />
+                <TaskItem key={t.id} task={t} namaProject={namaProject(t.project_id)} onUbahStatus={ubahStatus} onHapus={hapus} />
               ))}
             </ul>
           )}
         </>
       )}
-      {halaman === "Dashboard" && <Dashboard projects={projects} />}
-      {halaman === "Kanban" && (
-        <KanbanBoard tasks={tasks} projects={projects} onBerubah={muatUlang} />
-      )}
-      {halaman === "Sampah" && (
-        <TrashPage projects={projects} versi={versi} onBerubah={muatUlang} />
-      )}
-      {halaman === "CSV" && <CsvPage onBerubah={muatUlang} />}
+      {halaman === 'Dashboard' && <Dashboard projects={projects} />}
+      {halaman === 'Kanban' && <KanbanBoard tasks={tasks} projects={projects} onBerubah={muatUlang} />}
+      {halaman === 'Sampah' && <TrashPage projects={projects} versi={versi} onBerubah={muatUlang} />}
+      {halaman === 'CSV' && <CsvPage onBerubah={muatUlang} />}
 
       {idDihapus !== null && (
         <div className="toast" role="status" aria-live="polite">

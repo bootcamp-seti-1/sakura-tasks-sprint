@@ -1,7 +1,7 @@
 import csv
 import io
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Response, UploadFile
 from pydantic import ValidationError
@@ -14,8 +14,14 @@ router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
 KOLOM = "id, project_id, title, status, priority, due_date, created_at"
 TaskId = Annotated[int, Path(ge=1, description="ID task")]
 
+TRANSISI_STATUS = {
+    "todo": {"doing"},
+    "doing": {"done", "todo"},
+    "done": {"doing"},
+}
+
 def ambil_task(task_id: int) -> dict:
-    """Task AKTIF (belum dihapus). Untuk semua endpoint normal."""
+    """Task aktif (belum dihapus). Untuk semua endpoint normal."""
     task = fetch_one(
         f"SELECT {KOLOM} FROM tasks WHERE id = %s AND deleted_at IS NULL",
         (task_id,),
@@ -23,6 +29,8 @@ def ambil_task(task_id: int) -> dict:
     if task is None:
         raise HTTPException(404, f"Task {task_id} tidak ditemukan")
     return task
+
+cari_task = ambil_task
 
 def ambil_task_sampah(task_id: int) -> dict:
     """Task YANG SUDAH DIHAPUS. Hanya untuk endpoint pulihkan."""
@@ -161,11 +169,38 @@ async def impor_tugas_csv(file: UploadFile = File(...)):
     return {"diimpor": len(data_valid)}
 
 
+def validasi_perubahan_status(task_lama: dict, status_baru: str, project_id_baru: int) -> None:
+    status_lama = task_lama["status"]
+
+    if status_baru != status_lama:
+        if status_baru not in TRANSISI_STATUS.get(status_lama, set()):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Tugas {status_lama} tidak boleh langsung diubah ke {status_baru}",
+            )
+
+    if status_baru == "doing":
+        hasil = fetch_one(
+            "SELECT COUNT(*) AS jumlah FROM tasks "
+            "WHERE project_id = %s AND status = 'doing' AND id != %s",
+            (project_id_baru, task_lama["id"]),
+        )
+        if hasil and hasil["jumlah"] >= 3:
+            raise HTTPException(
+                status_code=409,
+                detail="Satu proyek maksimal memiliki 3 tugas berstatus doing",
+            )
+
+
 @router.get("", response_model=list[Task])
 def daftar_task(
     status: Status | None = None,
     priority: Annotated[int | None, Query(ge=1, le=3)] = None,
+    q: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    project_id: int | None = Query(default=None, ge=1),
+    sort: Literal["id", "due_date", "priority"] = "id",
+    order: Literal["asc", "desc"] = "asc",
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     syarat = ["deleted_at IS NULL"]
@@ -176,9 +211,19 @@ def daftar_task(
     if priority is not None:
         syarat.append("priority = %s")
         params.append(priority)
+    if q is not None and q.strip() != "":
+        syarat.append("LOWER(title) LIKE LOWER(%s)")
+        params.append(f"%{q.strip()}%")
+    if project_id is not None:
+        syarat.append("project_id = %s")
+        params.append(project_id)
 
-    where = "WHERE " + " AND ".join(syarat)
-    sql = f"SELECT {KOLOM} FROM tasks {where} ORDER BY id LIMIT %s OFFSET %s"
+    where = f"WHERE {' AND '.join(syarat)}" if syarat else ""
+    if sort == "due_date":
+        urutan = f"ORDER BY due_date IS NULL, due_date {order}"
+    else:
+        urutan = f"ORDER BY {sort} {order}"
+    sql = f"SELECT {KOLOM} FROM tasks {where} {urutan} LIMIT %s OFFSET %s"
     params += [limit, offset]
     return fetch_all(sql, tuple(params))
 
@@ -211,12 +256,15 @@ def buat_task(body: TaskCreate):
 @router.put("/{task_id:int}", response_model=Task)
 def ganti_task(body: TaskCreate, task: TaskDep):
     pastikan_project_ada(body.project_id)
+    validasi_perubahan_status(task, body.status, body.project_id)
+
     nilai_baru = body.model_dump()
     changes = {
         kolom: [task[kolom], nilai]
         for kolom, nilai in nilai_baru.items()
         if task[kolom] != nilai
     }
+
     jumlah = execute(
         "UPDATE tasks SET project_id = %s, title = %s, status = %s, "
         "priority = %s, due_date = %s WHERE id = %s",
@@ -228,6 +276,7 @@ def ganti_task(body: TaskCreate, task: TaskDep):
 
 @router.patch("/{task_id:int}", response_model=Task)
 def ubah_sebagian_task(body: TaskUpdate, task: TaskDep):
+    task_lama = task
     perubahan = body.model_dump(exclude_unset=True)
 
     tidak_boleh_null = [k for k, v in perubahan.items() if v is None and k != "due_date"]
@@ -235,6 +284,10 @@ def ubah_sebagian_task(body: TaskUpdate, task: TaskDep):
         raise HTTPException(422, f"Field {', '.join(tidak_boleh_null)} tidak boleh null")
     if "project_id" in perubahan:
         pastikan_project_ada(perubahan["project_id"])
+
+    status_tujuan = perubahan.get("status", task_lama["status"])
+    project_tujuan = perubahan.get("project_id", task_lama["project_id"])
+    validasi_perubahan_status(task_lama, status_tujuan, project_tujuan)
 
     if perubahan:
         changes = {
@@ -294,5 +347,3 @@ def ganti_label_task(body: TaskLabelsUpdate, task: TaskDep):
                 [(task["id"], lid) for lid in label_ids],
             )
     return _label_task(task["id"])
-
-cari_task = ambil_task

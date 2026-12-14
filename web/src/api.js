@@ -34,11 +34,25 @@ async function bacaPesanError(res) {
   return `Permintaan gagal (status ${res.status})`;
 }
 
-// --- Projects & Tasks ---
-export function getProjects() { return request("/v1/projects"); }
-export function getTasks({ status = "", limit = 10, offset = 0 } = {}) {
+export function getProjects() {
+  return request("/v1/projects");
+}
+
+export function getTasks({
+  status = "",
+  q = "",
+  project_id = "",
+  sort = "",
+  order = "",
+  limit = 10,
+  offset = 0,
+} = {}) {
   const query = new URLSearchParams({ limit, offset });
   if (status) query.set("status", status);
+  if (q.trim()) query.set("q", q.trim());
+  if (project_id) query.set("project_id", project_id);
+  if (sort) query.set("sort", sort);
+  if (order) query.set("order", order);
   return request(`/v1/tasks?${query}`);
 }
 export function createTask(data) { return request("/v1/tasks", { method: "POST", body: data }); }
