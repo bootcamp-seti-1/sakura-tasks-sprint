@@ -1,6 +1,8 @@
 import os
 
 import mysql.connector
+from contextlib import contextmanager
+
 
 # Diambil dari file .env lewat `uv run --env-file .env ...`.
 # Password tidak lagi ditulis di kode, jadi aman di-push ke GitHub.
@@ -53,3 +55,17 @@ def insert(sql, params=()):
         return cur.lastrowid
     finally:
         conn.close()
+
+
+@contextmanager
+def transaksi():
+    conn = get_connection()         
+    try:
+        cur = conn.cursor(dictionary=True)  
+        yield cur                   
+        conn.commit()                
+    except Exception:
+        conn.rollback()              
+        raise                        
+    finally:
+        conn.close()               
