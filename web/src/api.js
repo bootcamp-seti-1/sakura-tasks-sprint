@@ -21,7 +21,7 @@ async function request(path, { method = "GET", body } = {}) {
 
   if (res.status === 204) return null;
   return res.json();
-}
+} 
 
 async function bacaPesanError(res) {
   try {
@@ -93,4 +93,8 @@ export function createLabel(data) { return request("/v1/labels", { method: "POST
 export function getTaskLabels(taskId) { return request(`/v1/tasks/${taskId}/labels`); }
 export function updateTaskLabels(taskId, labelIds) { 
   return request(`/v1/tasks/${taskId}/labels`, { method: "PUT", body: { label_ids: labelIds } }); 
+}
+
+export function getStatistik() {
+  return request("/v1/statistik");
 }
