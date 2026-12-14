@@ -237,3 +237,35 @@ button.hapus {
   background: #be185d;
   color: #fff;
 }
+
+.task-sampah {
+  border-left-color: #9ca3af; 
+  background: #fafafa;
+}
+
+.task-sampah strong {
+  color: #6b7280;
+  text-decoration: line-through; 
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%); 
+  background: #1f2937;
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+  z-index: 100; /* pastikan di atas elemen lain */
+}
+
+.toast button {
+  background: #be185d;
+  border-color: #be185d;
+  color: #fff;
+}
