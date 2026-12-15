@@ -9,7 +9,7 @@ router = APIRouter(prefix="/v1/statistik", tags=["statistik"])
 def ambil_statistik():
     # 1. Jumlah per status (mengikuti pola ringkasan_project di projects.py)
     rows_status = fetch_all(
-        "SELECT status, COUNT(*) AS jumlah FROM tasks GROUP BY status"
+        "SELECT status, COUNT(*) AS jumlah FROM tasks WHERE deleted_at IS NULL GROUP BY status"
     )
     status = {"todo": 0, "doing": 0, "done": 0}
     for r in rows_status:
@@ -26,6 +26,7 @@ def ambil_statistik():
             COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0) AS selesai
         FROM projects p
         LEFT JOIN tasks t ON t.project_id = p.id
+        where t.deleted_at IS NULL
         GROUP BY p.id, p.name
         ORDER BY p.id
         """
@@ -50,7 +51,7 @@ def ambil_statistik():
         """
         SELECT id, project_id, title, due_date
         FROM tasks
-        WHERE status != 'done' AND due_date < CURDATE()
+        WHERE status != 'done' AND due_date < CURDATE() AND deleted_at IS NULL
         ORDER BY due_date ASC
         """
     )
