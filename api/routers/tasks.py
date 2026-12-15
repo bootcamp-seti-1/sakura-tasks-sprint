@@ -79,7 +79,7 @@ def daftar_sampah(
 
 @router.get("/ekspor.csv")
 def ekspor_tugas_csv():
-    tasks = fetch_all(f"SELECT {KOLOM} FROM tasks WHERE `deleted_at` IS NOT NULL ORDER BY id")
+    tasks = fetch_all(f"SELECT {KOLOM} FROM tasks WHERE `deleted_at` IS NULL ORDER BY id")
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
