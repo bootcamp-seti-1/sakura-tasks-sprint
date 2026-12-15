@@ -79,7 +79,7 @@ def daftar_sampah(
 
 @router.get("/ekspor.csv")
 def ekspor_tugas_csv():
-    tasks = fetch_all(f"SELECT {KOLOM} FROM tasks ORDER BY id")
+    tasks = fetch_all(f"SELECT {KOLOM} FROM tasks WHERE `deleted_at` IS NOT NULL ORDER BY id")
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -142,7 +142,7 @@ async def impor_tugas_csv(file: UploadFile = File(...)):
                 kesalahan.append({"baris": nomor_baris, "pesan": pesan})
             continue
 
-        if fetch_one("SELECT id FROM projects WHERE id = %s", (payload.project_id,)) is None:
+        if fetch_one("SELECT id FROM projects WHERE id = %s AND `deleted_at` IS NULL", (payload.project_id,)) is None:
             kesalahan.append({
                 "baris": nomor_baris,
                 "pesan": f"Project {payload.project_id} tidak ada",
