@@ -347,3 +347,29 @@ def ganti_label_task(body: TaskLabelsUpdate, task: TaskDep):
                 [(task["id"], lid) for lid in label_ids],
             )
     return _label_task(task["id"])
+
+def test_buat_task_berhasil(client, monkeypatch, buat_baris):
+    jawaban = iter([{"id": 1}, buat_baris(id=9, title="Uji arsitektur")])
+    monkeypatch.setattr("routers.tasks.fetch_one", lambda sql, params=(): next(jawaban))
+    monkeypatch.setattr("routers.tasks.insert", lambda sql, params=(): 9)
+
+    respons = client.post("/v1/tasks", json={"project_id": 1, "title": "Uji arsitektur"})
+
+    assert respons.status_code == 201
+    assert respons.json()["id"] == 9
+
+def test_daftar_task_menyusun_filter(client, monkeypatch):
+    tangkap = {}
+
+    def fetch_all_palsu(sql, params=()):
+        tangkap["sql"] = sql
+        tangkap["params"] = params
+        return []
+
+    monkeypatch.setattr("routers.tasks.fetch_all", fetch_all_palsu)
+
+    respons = client.get("/v1/tasks?status=done&priority=1")
+
+    assert respons.status_code == 200
+    assert "status = %s AND priority = %s" in tangkap["sql"]
+    assert tangkap["params"] == ("done", 1, 10, 0)

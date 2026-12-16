@@ -40,7 +40,7 @@ def ringkasan_project(project_id: int):
     cari_project(project_id)
     rows = fetch_all(
         "SELECT status, COUNT(*) AS jumlah FROM tasks "
-        "WHERE project_id = %s GROUP BY status",
+        "WHERE project_id = %s AND deleted_at IS NULL GROUP BY status",
         (project_id,),
     )
     hasil = {"project_id": project_id, "todo": 0, "doing": 0, "done": 0}
