@@ -1,6 +1,16 @@
+# Lingkungan & kredensial
 .env
+.env.test
+
+# Dependensi, cache & hasil build
 .venv/
 __pycache__/
 node_modules/
 dist/
+
+# Editor / IDE
 .vscode/
+
+# Log & cakupan tes
+*.log
+.coverage

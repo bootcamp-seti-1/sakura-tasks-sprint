@@ -1,0 +1,9 @@
+# Catatan Bug — Sakura Tasks Sprint
+
+| # | Gejala | Lokasi | Penyebab sebenarnya | Perbaikan | Tes yang menjaga |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `bash db/reset.sh` gagal dengan `USER_DB: unbound variable` | `db/reset.sh` | Variabel `USER_DB` belum diinisialisasi dari argumen pertama skrip sebelum dipakai. | Isi `USER_DB` dari argumen pertama `"${1:?...}"` dan dukung argumen kedua nama database. | `bash db/reset.sh` berjalan sukses hingga menampilkan `jumlah_task` |
+| 2 | `todo` di dashboard tidak berkurang saat tugas dihapus ke sampah | `api/routers/statistik.py` | Query menghitung semua baris tugas tanpa menyaring tugas yang sudah ditandai terhapus (`deleted_at IS NULL`). | Tambahkan filter `deleted_at IS NULL` pada query statistik. | `test_tugas_di_sampah_tidak_dihitung_statistik` |
+| 3 | Proyek yang semua tugasnya terhapus ikut hilang dari progres statistik | `api/routers/statistik.py` | Filter `t.deleted_at IS NULL` diletakkan di klausa `WHERE` sehingga membuang baris proyek pada hasil `LEFT JOIN`. | Pindahkan `t.deleted_at IS NULL` ke kondisi `ON` pada `LEFT JOIN`. | `test_progres_project_tetap_muncul_meski_semua_task_dihapus` |
+| 4 | Ringkasan dan daftar tugas proyek masih menghitung/menampilkan tugas di sampah | `api/routers/projects.py` | Query `ringkasan_project` dan `task_milik_project` tidak menyaring `deleted_at IS NULL`. | Tambahkan `AND deleted_at IS NULL` pada query kedua endpoint tersebut. | `test_ringkasan_project_tidak_menghitung_tugas_di_sampah` & `test_daftar_task_project_tidak_memuat_tugas_di_sampah` |
+| 5 | Validasi batas maksimal 3 tugas `doing` ikut menghitung tugas `doing` di sampah | `api/routers/tasks.py` | Query `COUNT(*)` pada `validasi_perubahan_status` tidak mengecualikan baris tugas dengan `deleted_at IS NOT NULL`. | Tambahkan `AND deleted_at IS NULL` pada query pengecekan jumlah tugas `doing`. | `validasi_perubahan_status` hanya menghitung tugas `doing` aktif |

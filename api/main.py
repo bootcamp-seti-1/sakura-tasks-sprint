@@ -1,8 +1,13 @@
+import logging
+import time
+import uuid
+
 import mysql.connector
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from logging_config import request_id_var, setup_logging
 from routers import comments, labels, projects, statistik, tasks
 
 app = FastAPI(title="Sakura Tasks API", version="0.2.0")
@@ -20,11 +25,33 @@ app.add_middleware(
 
 @app.exception_handler(mysql.connector.Error)
 def database_bermasalah(request: Request, exc: mysql.connector.Error):
-    print(f"[DB ERROR] {request.method} {request.url.path}: {exc}")
+    log_db.error("%s %s: %s", request.method, request.url.path, exc, exc_info=exc)
     return JSONResponse(
         status_code=500,
         content={"detail": "Terjadi masalah di database. Coba lagi nanti."},
     )
+
+setup_logging()
+log_http = logging.getLogger("sakura.http")
+log_db = logging.getLogger("sakura.db")
+
+
+@app.middleware("http")
+async def catat_permintaan(request: Request, call_next):
+    id_permintaan = uuid.uuid4().hex[:8]
+    request_id_var.set(id_permintaan)
+    mulai = time.perf_counter()
+    respons = await call_next(request)
+    durasi_ms = (time.perf_counter() - mulai) * 1000
+    log_http.info(
+        "%s %s -> %s (%.1f ms)",
+        request.method,
+        request.url.path,
+        respons.status_code,
+        durasi_ms,
+    )
+    respons.headers["X-Request-ID"] = id_permintaan
+    return respons
 
 @app.get("/")
 def beranda():
