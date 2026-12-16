@@ -90,3 +90,4 @@ class LabelCreate(Masukan):
 
 class TaskLabelsUpdate(Masukan):
     label_ids: list[int]
+    

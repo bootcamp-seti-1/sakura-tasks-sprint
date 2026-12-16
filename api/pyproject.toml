@@ -8,3 +8,19 @@ dependencies = [
     "fastapi[standard]>=0.115.0",
     "mysql-connector-python>=26.10.0",
 ]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = [
+    "integration: tes yang memakai database MySQL sungguhan (sakura_test)",
+]
+
