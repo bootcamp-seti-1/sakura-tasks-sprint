@@ -25,8 +25,7 @@ def ambil_statistik():
             COUNT(t.id) AS total,
             COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0) AS selesai
         FROM projects p
-        LEFT JOIN tasks t ON t.project_id = p.id
-        where t.deleted_at IS NULL
+        LEFT JOIN tasks t ON t.project_id = p.id AND t.deleted_at IS NULL
         GROUP BY p.id, p.name
         ORDER BY p.id
         """

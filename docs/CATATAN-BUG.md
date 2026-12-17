@@ -1,0 +1,9 @@
+| # | Gejala | Lokasi | Penyebab sebenarnya | Perbaikan | Tes yang menjaga |
+| --- | --- | --- | --- | --- | --- |
+| 1 | todo di dashboard tidak berkurang | routers/statistik.py | Query menghitung semua baris, padahal hapus hanya mengisi deleted_at. | tambah deleted_at IS NULL | test_tugas_di_sampah_tidak_dihitung_statistik |
+| 2 | Proyek hilang dari progres setelah semua tugasnya dihapus | routers/statistik.py | Syarat tugas aktif di WHERE membuang baris NULL hasil LEFT JOIN. | Pindahkan syarat deleted_at IS NULL ke klausa ON. | test_proyek_tetap_muncul_jika_semua_tugasnya_di_sampah |
+| 3 | Tugas yang sudah dihapus masih muncul sebagai terlambat | routers/statistik.py | Query tugas terlambat tidak mengecualikan baris dengan deleted_at terisi. | Tambahkan deleted_at IS NULL. | test_tugas_di_sampah_tidak_masuk_daftar_terlambat |
+| 4 | Tugas di sampah masih muncul di daftar tugas proyek | routers/projects.py | Query daftar tugas proyek tidak membatasi hasil ke tugas aktif. | Tambahkan deleted_at IS NULL. | test_tugas_proyek_dan_ringkasan_mengecualikan_tugas_di_sampah |
+| 5 | Ringkasan proyek masih menghitung tugas di sampah | routers/projects.py | Query ringkasan mengelompokkan semua tugas proyek, termasuk yang sudah dihapus. | Tambahkan deleted_at IS NULL. | test_tugas_proyek_dan_ringkasan_mengecualikan_tugas_di_sampah |
+| 6 | Batas tugas berstatus doing tercapai karena tugas di sampah | routers/tasks.py | Query batas status menghitung tugas yang sudah dihapus lunak. | Tambahkan deleted_at IS NULL pada hitungan tugas doing. | test_tugas_di_sampah_tidak_dihitung_batas_status_doing |
+| 7 | Reset database berhenti dengan USER_DB tidak terdefinisi | db/reset.sh | Versi awal skrip memakai USER_DB di bawah set -u sebelum nilainya diambil dari argumen pertama. | Inisialisasi dan validasi USER_DB dari argumen pertama sebelum menjalankan mysql. | Jalankan reset terhadap database khusus tes; prosedur ini menghapus dan membuat ulang tabel. |
