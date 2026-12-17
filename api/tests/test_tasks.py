@@ -101,3 +101,21 @@ def test_hapus_task_mencatat_riwayat(client, monkeypatch):
     sql, params = insert_spy.call_args.args
     assert "INSERT INTO activities" in sql
     assert params == (1, "hapus", "{}")
+
+
+def test_daftar_sampah_meminta_task_yang_dihapus(client, monkeypatch, buat_baris):
+    tangkap = {}
+
+    def fetch_all_palsu(sql, params=()):
+        tangkap["sql"] = sql
+        tangkap["params"] = params
+        return [buat_baris(id=99)]
+
+    monkeypatch.setattr("routers.tasks.fetch_all", fetch_all_palsu)
+
+    respons = client.get("/v1/tasks/sampah?limit=5&offset=2")
+
+    assert respons.status_code == 200
+    assert [task["id"] for task in respons.json()] == [99]
+    assert "deleted_at IS NOT NULL" in tangkap["sql"]
+    assert tangkap["params"] == (5, 2)
