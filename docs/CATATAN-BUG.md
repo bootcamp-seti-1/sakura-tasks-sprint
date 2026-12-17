@@ -1,0 +1,6 @@
+| # | Gejala | Lokasi | Penyebab sebenarnya | Perbaikan | Tes yang menjaga |
+| --- | --- | --- | --- | --- | --- |
+| 1 | todo di dashboard tidak berkurang | api/routers/statistik.py | Query menghitung semua baris, padahal penghapusan hanya mengisi `deleted_at`. | Tambahkan syarat `deleted_at IS NULL` pada query statistik. | `test_tugas_di_sampah_tidak_dihitung_statistik` |
+| 2 | ekspor CSV masih berisi todo di sampah | api/routers/tasks.py | Query ekspor membaca semua baris tanpa mengecualikan task yang memiliki `deleted_at`. | Tambahkan syarat `deleted_at IS NULL` pada query ekspor. | Belum ada tes regresi otomatis. |
+| 3 | impor CSV menerima project yang sudah dihapus | api/routers/tasks.py | Validasi impor hanya memeriksa ID project sehingga project yang memiliki `deleted_at` tetap dianggap ada. | Pastikan query validasi project juga memeriksa `deleted_at IS NULL`. | Belum ada tes regresi otomatis. |
+| 4 | reset database gagal untuk anggota selain P03 | db/reset.sh | Script memakai akun MySQL P03 yang ditulis langsung, sehingga tidak cocok untuk akun anggota lain. | Ambil nama akun MySQL dari argumen script. | Uji manual dengan menjalankan `bash db/reset.sh <user_mysql> <nama_database>`. |

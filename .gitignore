@@ -1,5 +1,7 @@
 .env
 .env.test
+.coverage
+api.log
 .venv/
 __pycache__/
 node_modules/

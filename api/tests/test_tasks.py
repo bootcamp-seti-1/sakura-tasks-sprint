@@ -44,6 +44,29 @@ def test_daftar_task_menyusun_filter(client, monkeypatch):
     assert tangkap["params"] == ("done", 1, 10, 0)
 
 
+def test_daftar_task_filter_judul_dan_project_dengan_urut_tanggal(
+    client, monkeypatch
+):
+    tangkap = {}
+
+    def fetch_all_palsu(sql, params=()):
+        tangkap["sql"] = sql
+        tangkap["params"] = params
+        return []
+
+    monkeypatch.setattr("routers.tasks.fetch_all", fetch_all_palsu)
+
+    respons = client.get(
+        "/v1/tasks?q=desain&project_id=2&sort=due_date&order=desc"
+    )
+
+    assert respons.status_code == 200
+    assert "LOWER(title) LIKE LOWER(%s)" in tangkap["sql"]
+    assert "project_id = %s" in tangkap["sql"]
+    assert "ORDER BY due_date IS NULL, due_date desc" in tangkap["sql"]
+    assert tangkap["params"] == ("%desain%", 2, 10, 0)
+
+
 def test_hapus_task_berhasil(client, monkeypatch):
     monkeypatch.setattr("routers.tasks.execute", lambda sql, params=(): 1)
     monkeypatch.setattr("routers.tasks.insert", lambda sql, params=(): 1)

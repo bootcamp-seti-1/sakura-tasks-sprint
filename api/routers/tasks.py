@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Response, UploadFile
@@ -10,6 +11,7 @@ from db import execute, fetch_all, fetch_one, insert, transaksi
 from schemas import Activity, Label, Status, Task, TaskCreate, TaskLabelsUpdate, TaskUpdate
 
 router = APIRouter(prefix="/v1/tasks", tags=["tasks"])
+log = logging.getLogger("sakura.tasks")
 
 KOLOM = "id, project_id, title, status, priority, due_date, created_at"
 TaskId = Annotated[int, Path(ge=1, description="ID task")]
@@ -27,6 +29,7 @@ def ambil_task(task_id: int) -> dict:
         (task_id,),
     )
     if task is None:
+        log.warning("tugas tidak ditemukan id=%s", task_id)
         raise HTTPException(404, f"Task {task_id} tidak ditemukan")
     return task
 
@@ -251,6 +254,7 @@ def buat_task(body: TaskCreate):
         (body.project_id, body.title, body.status, body.priority, body.due_date),
     )
     catat(id_baru, "buat", {})
+    log.info("tugas dibuat id=%s project=%s", id_baru, body.project_id)
     return ambil_task(id_baru)
 
 @router.put("/{task_id:int}", response_model=Task)
@@ -314,10 +318,12 @@ def hapus_task(task_id: int):
     if jumlah == 0:
         raise HTTPException(404, f"Task {task_id} tidak ditemukan")
     catat(task_id, "hapus", {})
+    log.info("tugas dipindah ke sampah id=%s", task_id)
 
 @router.post("/{task_id:int}/pulihkan", response_model=Task)
 def pulihkan_task(task: TaskSampahDep):
     execute("UPDATE tasks SET deleted_at = NULL WHERE id = %s", (task["id"],))
+    log.info("tugas dipulihkan id=%s", task["id"])
     return ambil_task(task["id"])
 
 @router.get("/{task_id:int}/labels", response_model=list[Label])
